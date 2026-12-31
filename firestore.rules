@@ -1,0 +1,173 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSkinId(skin) {
+      return skin is string && skin in ['classic', 'petromaks', 'tactical', 'emerald', 'crimson'];
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, ownerUid) {
+      return data.keys().hasAll([
+        'uid',
+        'coins',
+        'ownedSkins',
+        'equippedSkinId',
+        'flashlightLevel',
+        'staminaLevel',
+        'dailyStreak',
+        'lastDailyClaimDate',
+        'bestTimeSec',
+        'totalRuns',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'coins',
+        'ownedSkins',
+        'equippedSkinId',
+        'flashlightLevel',
+        'staminaLevel',
+        'dailyStreak',
+        'lastDailyClaimDate',
+        'bestTimeSec',
+        'totalRuns',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid is string
+      && data.uid == ownerUid
+      && data.coins is int && data.coins >= 0 && data.coins <= 999999
+      && data.ownedSkins is list && data.ownedSkins.size() >= 1 && data.ownedSkins.size() <= 5
+      && data.ownedSkins[0] is string
+      && data.ownedSkins.hasOnly(['classic', 'petromaks', 'tactical', 'emerald', 'crimson'])
+      && isValidSkinId(data.equippedSkinId)
+      && data.flashlightLevel is int && data.flashlightLevel >= 1 && data.flashlightLevel <= 4
+      && data.staminaLevel is int && data.staminaLevel >= 1 && data.staminaLevel <= 4
+      && data.dailyStreak is int && data.dailyStreak >= 0 && data.dailyStreak <= 7
+      && data.lastDailyClaimDate is string
+      && data.lastDailyClaimDate.size() <= 10
+      && data.lastDailyClaimDate.matches('^$|^\\d{4}-\\d{2}-\\d{2}$')
+      && data.bestTimeSec is number && (data.bestTimeSec == 0 || (data.bestTimeSec >= 18 && data.bestTimeSec <= 3600))
+      && data.totalRuns is int && data.totalRuns >= 0 && data.totalRuns <= 1000000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, ownerUid) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'clearTimeSec',
+        'equippedSkinId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'clearTimeSec',
+        'equippedSkinId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid is string
+      && data.uid == ownerUid
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32
+      && data.clearTimeSec is number && data.clearTimeSec >= 18 && data.clearTimeSec <= 3600
+      && isValidSkinId(data.equippedSkinId)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Private Player Profile (Wallet, Inventory, Upgrades, Daily Streak) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'coins',
+          'ownedSkins',
+          'equippedSkinId',
+          'flashlightLevel',
+          'staminaLevel',
+          'dailyStreak',
+          'lastDailyClaimDate',
+          'bestTimeSec',
+          'totalRuns',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // --- Public Global Leaderboard (1 best record per player, zero PII) ---
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && existing().clearTimeSec >= 18;
+      allow list: if request.query.limit <= 50;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().clearTimeSec <= existing().clearTimeSec
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'clearTimeSec',
+          'equippedSkinId',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

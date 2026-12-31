@@ -1,0 +1,6 @@
+{
+  "name": "Kejaran Pocong: Jalan Terakhir",
+  "description": "3D first-person Indonesian survival horror game. Escape a deserted midnight village road while hunted by a terrifying hopping Pocong.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player wallet, cosmetic flashlight skins, upgrade levels, daily streak, and personal best stats.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Current spendable coin balance (0..999999)."
+        },
+        "ownedSkins": {
+          "type": "array",
+          "description": "Owned flashlight skin IDs (max 5)."
+        },
+        "equippedSkinId": {
+          "type": "string",
+          "enum": ["classic", "petromaks", "tactical", "emerald", "crimson"],
+          "description": "Currently equipped flashlight skin ID."
+        },
+        "flashlightLevel": {
+          "type": "integer",
+          "description": "Flashlight beam range and angle upgrade level (1..4)."
+        },
+        "staminaLevel": {
+          "type": "integer",
+          "description": "Stamina capacity and recovery upgrade level (1..4)."
+        },
+        "dailyStreak": {
+          "type": "integer",
+          "description": "Current consecutive daily login claim streak (0..7)."
+        },
+        "lastDailyClaimDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO calendar date (YYYY-MM-DD) of last claimed daily coin reward."
+        },
+        "bestTimeSec": {
+          "type": "number",
+          "description": "Fastest escape time in seconds (0 if not yet escaped)."
+        },
+        "totalRuns": {
+          "type": "integer",
+          "description": "Total completed or attempted runs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "coins",
+        "ownedSkins",
+        "equippedSkinId",
+        "flashlightLevel",
+        "staminaLevel",
+        "dailyStreak",
+        "lastDailyClaimDate",
+        "bestTimeSec",
+        "totalRuns",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public global fastest escape record (one document per player, zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Public safe player nickname shown on leaderboard."
+        },
+        "clearTimeSec": {
+          "type": "number",
+          "description": "Fastest verified escape time in seconds (>= 18s realistic floor)."
+        },
+        "equippedSkinId": {
+          "type": "string",
+          "enum": ["classic", "petromaks", "tactical", "emerald", "crimson"],
+          "description": "Flashlight skin used during the record run."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "clearTimeSec",
+        "equippedSkinId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player economy wallet, inventory, upgrades, and daily claim streak."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public global fastest escape times (one best record per player, no email/PII)."
+    }
+  }
+}
